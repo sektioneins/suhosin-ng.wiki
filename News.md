@@ -1,7 +1,7 @@
 # 2019-07-17 Suhosin is back!
 Overwhelmingly marvellous news: Suhosin-NG was accepted for the 2019-04 open call from [NLnet](https://nlnet.nl/project/Suhosin-NG/).
 
-## About NLnet:
+## About NLnet
 ![NLnet logo](https://nlnet.nl/logo/banner.png)
 
 > When it comes to important ideas that can help improve our society, there really are no boundaries. The challenge is to turn those opportunities into reality. Great ideas just come, but they are gone in a breeze as well. Lets make good use of them.
