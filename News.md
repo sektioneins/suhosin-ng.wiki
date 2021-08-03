@@ -1,3 +1,9 @@
+# 2021-08-03 Long time, no see
+
+Hello everyone. It's been some time since the last suhosing-ng annoucement and a lot has happened. First of all, there was and still is the COVID-19 pandemic, which affected most people on this planet in some way or another. But hopefully, everybody will be inoculated soon, so that's that. Then, on a more technical note, PHP 8 was released with marvelous new features and internal workings. And of course, the original Snuffleupagus, which is the basis for the Suhosin-NG efforts, was developed quite a bit in the right direction.
+
+So, where do we stand now? During the past couple of months there was a lot of brainstorming and prototype development being done behind the curtains. The results of this development will be incorporated into our [fork of Snuffleupagus](https://github.com/sektioneins/snuffleupagus) as well as the Suhosin-NG repository for additional tooling over the next few weeks.
+
 # 2019-07-17 Suhosin is back!
 Overwhelmingly marvellous news: Suhosin-NG was accepted for the 2019-04 open call from [NLnet](https://nlnet.nl/project/Suhosin-NG/).
 
