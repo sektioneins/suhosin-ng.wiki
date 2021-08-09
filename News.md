@@ -1,3 +1,57 @@
+# 2021-08-09 Snuffleupagus Code Review
+
+During the last couple of months a manual code review of Snuffleupagus, the basis for most Suhosin-NG efforts, was performed in order to find both security issues and ways to improve the code for further development. Uncovered issues were then fixed and pushed to our fork of Snuffleupagus with the idea to eventually merge most of the changes back upstream. As the PHP extension is written in C, a particular focus was set to memory management, e.g.
+* double free()
+* use after free
+* memory leaks
+* memory corruption
+* format string issues
+* stack/heap overflows
+
+Other checks are listed below: (The list may be incomplete)
+* Off-by-One mistakes
+* data/string encoding
+* incorrect byte order
+* arithmetic boundaries
+* type conversion, e.g. signed/unsigned, truncation, comparison
+* pointer arithmetic
+* typos in code or output
+* algorithmic boundaries, e.g. non-deterministic behaviour, infinite loops
+* algorithmic flaws
+* string handling
+* file handling and permissions
+* race conditions
+* logical flaws
+
+## Findings
+
+The following issues were found and fixed with the corresponding git commit:
+
+* log forging - https://github.com/sektioneins/snuffleupagus/commit/01528718850c8528ef6d2ed5296e244d4aa7b675
+
+* parameter matching logic - https://github.com/sektioneins/snuffleupagus/commit/fb9b3787246dff3e9b76e75f698ff7131ea5403d (still work-in-progress)
+
+* strict configuration consistency checks - https://github.com/sektioneins/snuffleupagus/commit/d8bf25aa20e93d366133b4550ac8304d06186ad3
+
+* memory management on module shutdown -  https://github.com/sektioneins/snuffleupagus/commit/ae4ac9f69de3120004557824e0d766fe8140b27d
+
+* added configuration duplication check - originally later occurrences silently overrode previous ones leaving a memory leak - https://github.com/sektioneins/snuffleupagus/commit/55e431217df5e45b8ea1b48dab1f4b3736aa5ee0
+
+* various memory leaks
+    * https://github.com/sektioneins/snuffleupagus/commit/62f6d31d88e4536269b60471d7a4f7431442276a
+    * https://github.com/sektioneins/snuffleupagus/commit/238c363b48a9189ad3f1df80cc330e01aed09cb4 (incorrect use of free())
+    * https://github.com/sektioneins/snuffleupagus/commit/ef7072a631ad96def3299c92e5569658ac306b2c
+    * https://github.com/sektioneins/snuffleupagus/commit/7cce9171be0c8bb19818e9f668626af41efe3aae
+    * https://github.com/sektioneins/snuffleupagus/commit/d4993c7deaefadbc5675f39404a46e64006174b9
+
+* NULL pointer dereference in sp_session.c / sp_hook_session_RINIT() - https://github.com/sektioneins/snuffleupagus/commit/9a26fff9a4ca132dd61184cc244d52695e347770
+ 
+* logic flaw where neither enable nor disable leads to incorrect configuration parsing - https://github.com/sektioneins/snuffleupagus/commit/dce966ffec7dfdae2b701d581d71df6a5a542db9
+
+* incorrect error handling in CIDR parsing - https://github.com/sektioneins/snuffleupagus/commit/a997aac81cdda77028f74211cad2d07489854994
+
+That's it for now. Stay tuned for another update about the new INI protection feature.
+
 # 2021-08-03 Long time, no see
 
 Hello everyone. It's been some time since the last suhosing-ng annoucement and a lot has happened. First of all, there was and still is the COVID-19 pandemic, which affected most people on this planet in some way or another. But hopefully, everybody will be inoculated soon, so that's that. Then, on a more technical note, PHP 8 was released with marvelous new features and internal workings. And of course, the original Snuffleupagus, which is the basis for the Suhosin-NG efforts, was developed quite a bit in the right direction.
