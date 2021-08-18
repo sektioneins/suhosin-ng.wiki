@@ -1,3 +1,58 @@
+# 2021-08-18 Protecting PHP INI settings
+
+A lot of security can come from a little secure configuration. In order to enforce certain restrictions on INI settings, Snuffleupagus was extended to provide an easy and straightforward way to set up the rules for such restrictions. This was done with commit id [2392c46](https://github.com/sektioneins/snuffleupagus/commit/2392c46836ceea520fa2a45369c8d638aadb943c).
+
+Let's start by activating the feature:
+```
+sp.ini_protection.enable();
+```
+INI settings can be set to read-only globally or individually. Example:
+
+```
+## global read-only policy
+sp.ini_protection.policy_readonly();
+
+## then make one setting read-write:
+sp.ini.key("display_errors").rw();
+```
+or
+```
+## global read-write policy
+sp.ini_protection.policy_readwrite();
+
+## then set one setting to read-only mode
+sp.ini.key("display_errors").ro();
+```
+
+Numeric settings can be checked for minimum/maximum value. Of course shorthand notation (K/M/G) is allowed.
+```
+sp.ini.key("memory_limit").min("4M").max("256M").rw();
+```
+
+A regular expression check can be applied.
+```
+sp.ini.key("highlight.comment").regexp("^#[0-9a-fA-F]{6}$");
+```
+
+Rule violations can fail silently or with a log message, as well as stop the request entirely
+```
+## fail silently
+#sp.ini_protection.policy_silent_fail();
+
+## or always stop the request
+#sp.ini_protection.policy_drop();
+
+## or just stop for this one rule
+sp.ini.key("display_errors").ro().drop();
+```
+
+And of course, initial values can be enforced, which overrides php.ini or .htaccess settings:
+```
+sp.ini.key("display_errors").set("0").ro();
+```
+
+A more elaborate example can be found [here](https://github.com/sektioneins/snuffleupagus/blob/master/config/ini_protection.php8.rules).
+
 # 2021-08-09 Snuffleupagus Code Review
 
 During the last couple of months a manual code review of Snuffleupagus, the basis for most Suhosin-NG efforts, was performed in order to find both security issues and ways to improve the code for further development. Uncovered issues were then fixed and pushed to our fork of Snuffleupagus with the idea to eventually merge most of the changes back upstream. As the PHP extension is written in C, a particular focus was set to memory management, e.g.
