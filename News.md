@@ -1,3 +1,35 @@
+# 2021-08-30 Q&A Tool: Generate Snuffleupagus rules files
+
+I don't know what it is about configuration files, but people tend to leave them as they are, once their application runs smoothly. But with a PHP security extension such as Snuffleupagus, leaving features disabled or not configured properly is like forgetting to fasten your seatbelt. So, what could possibly be done to make this task - well, as much fun as a CLI tool can be.
+
+I decided to do a Q&A style tool for two reasons: (1) The entire questionnaire must be completed. That means all features will be known at least from reading and understanding the questions. Also, it is unlikely that someone forgets to complete the configuration process over a lunch break as it might be with editing configuration files. And (2), providing easy questions for complex configuration options enables more people to actually do an informed decision.
+
+Example:
+```
+$ ./snggen --qa
+Hi.
+
+This is a short questionnaire, just to get to know your system better.
+
+
+
+|==========[ display_errors ]==========>
+
+Is this a configuration for a production system, or for a development setup?
+
+For production systems it is usually best to disable error output and similar information
+disclosure.
+
+
+[p]: production system
+[d]: development system
+
+Answer [default=p]:
+Ok. Storing answer `[p]: production system`
+```
+
+You can check out the first tool at the new [SNG Tools Repository](https://github.com/sektioneins/sng-tools). Please, let me know what you think about it either via Twitter ([@suhosin](https://twitter.com/suhosin)) or via the repo's issue tracker.
+
 # 2021-08-18 Protecting PHP INI settings
 
 A lot of security can come from a little secure configuration. In order to enforce certain restrictions on INI settings, Snuffleupagus was extended to provide an easy and straightforward way to set up the rules for such restrictions. This was done with commit id [2392c46](https://github.com/sektioneins/snuffleupagus/commit/2392c46836ceea520fa2a45369c8d638aadb943c).
