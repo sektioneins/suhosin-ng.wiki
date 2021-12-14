@@ -1,3 +1,83 @@
+# 2021-12-14 Testing Limits
+Every system has its limits. The goal of the following exercise was to check for ways to execute code even though Snuffleupagus would have been configured to prevent code execution. This was done systematically by checking for the correct matching of usual suspects, e.g. `eval()`, `system()`, ... If a suitable unit test was missing, it was added to the test suite. After that a look into [features added to PHP recently](https://wiki.php.net/rfc), as well as release notes for [PHP 8.0](https://www.php.net/releases/8.0/en.php) and [PHP 8.1](https://www.php.net/releases/8.1/en.php) lead to some interesting ideas.
+
+Some test cases were already in place, specifically for `system()`, `call_user_func()` and a few other examples.
+The following test cases were added with commit [c3fddfecfab29504097932184389a94251991bc7](https://github.com/sektioneins/snuffleupagus/commit/c3fddfecfab29504097932184389a94251991bc7):
+
+* direct execution of `exec()`, `passthru()`, `popen()`, `proc_open()`
+* indirect execution of `shell_exec()` via backtick syntax in a few different ways:
+```
+echo `ls`;
+echo ${`ls`};
+echo "{${`ls`}}";
+```
+* Closure syntax
+```
+$x = Closure::fromCallable('shell_exec');
+echo $x('ls');
+// --- and ---
+$x = shell_exec(...);
+echo $x('ls');
+```
+* Calling via variable function name
+```
+$x = 'shell_exec'; 
+echo $x('ls');
+```
+* Callbacks
+```
+echo filter_input(INPUT_GET, 'cmd', FILTER_CALLBACK, array('options' => 'shell_exec'));
+register_shutdown_function('shell_exec', 'ls');
+header_register_callback('phpinfo');
+```
+* Opcache preload feature and data:// URLs
+```
+allow_url_include=1
+opcache.enable=1
+opcache.enable_cli=1
+opcache.preload=data://text/plain,%3C%3Fphp+shell_exec%28%22ls%22%29%3B
+```
+* Include and special URLs
+```
+include('data://text/plain,'.urlencode('<?php shell_exec("ls");'));
+include('php://filter//resource=data://text/plain,'.urlencode('<?php shell_exec("ls");'));
+```
+* Signal hander via pnctl
+```
+declare(ticks=1);
+ini_set("pcntl.async_signals", "1");
+pcntl_signal(SIGALRM, function($signo) { shell_exec("ls"); });
+// pcntl_alarm(1); // too slow
+system("kill -14 " . getmypid());
+sleep(5);
+```
+
+Another test case failed starting with PHP 8.1, which turned out to be a missing check for  oversight by not checking for the opcode `ZEND_TICKS`, after calling `register_tick_function()`. This was fixed with commit [6095651e2caa729ff56ae5a53c908b09e5f7dc29](https://github.com/sektioneins/snuffleupagus/commit/6095651e2caa729ff56ae5a53c908b09e5f7dc29#diff-e5a87593c2464194becb6d78866abf40b2928ea97a4872d8fde060804ef5f15fR174) along with minor issues regarding PHP 8.1 compatibility.
+
+Matching of class names in `eval()`'d code with whitelisting was added/fixed with [4a45ba42b609d48c8297456d67cc8d955073b567](https://github.com/sektioneins/snuffleupagus/commit/4a45ba42b609d48c8297456d67cc8d955073b567), so we can match common method calls, e.g.
+```
+class Foo {
+    static function bar($a) { echo $a . PHP_EOL; return 11; }
+};
+eval('Foo::bar("test");');
+```
+using a config line such as
+```
+sp.disable_function.function("Foo::bar").ret("11").drop();
+```
+
+And finally, function checks are applied to internal functions (not user-defined functions) as well, so that class methods, which are not hooked automatically, can be matched and filtered, too. See [a5dcbb8cb802ba18e618ca38ea8e6acbf8b133ff](https://github.com/sektioneins/snuffleupagus/commit/a5dcbb8cb802ba18e618ca38ea8e6acbf8b133ff).
+
+During the testing phase I came across the FFI extension, which dynamically generates an interface to call C functions, e.g. on MacOS we might load `system()` from `libSystem.dylib`:
+```
+$ffi = FFI::cdef("
+    int  system(const char *);
+", "libSystem.dylib");
+$ffi->system("ls");
+```
+Incidentally the function name set by FFI to call `$ffi->system()` is `system` rather than `FFI::system`, which makes matching rather problematic. As a general rule, I would recommend to disable FFI entirely in production environments.
+
+
 # 2021-09-16 Suhosin Feature Backports
 Snuffleupagus has done a great job protecting PHP with many features, some of which were inspired by the original Suhosin extension. But there are still a few things missing that had been available with Suhosin before. Some of these missing features were selected and have been ported back to Snuffleupagus:
 
