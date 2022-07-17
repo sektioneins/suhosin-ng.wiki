@@ -1,3 +1,22 @@
+# 2022-07-17 Snuffleupagus Security Check
+As part of the NLnet programme that funds the Suhosin-NG project, a basic security review was performed by [Radically Open Security](https://www.radicallyopensecurity.com/) last year in September/October 2021. They allocated 2.5 days and had a look at our fork of snuffleupagus as well as the sng-tool 'snggen'. As a result there was a list of findings that will be briefly outlined here, as well as numerous recommendations and ideas on how to strengthen the overall security of the software.
+
+First of all, it was suggested that some internal development script should download the PHP source code via HTTPS and check for a valid PGP signature. This oversight was mitigated right away.
+
+Snuffleupagus needs a global secret key for some features. It was suggested that the user should rather not leave this key unset or with a default value. A suitable implementation was done with commit [9111fdf5e6332923a5faf9f8a7e6b428eb91795a](https://github.com/sektioneins/snuffleupagus/commit/9111fdf5e6332923a5faf9f8a7e6b428eb91795a).
+
+It was suggested that `-fstack-protector` as it was used is weaker than `-fstack-protector-strong`. This was fixed with commit [7a465ca2d44836fb3c0437dbd5ed9fdf39a33e82](https://github.com/sektioneins/snuffleupagus/commit/7a465ca2d44836fb3c0437dbd5ed9fdf39a33e82).
+
+A regular release build still contained debugging symbols and only *partial RELRO*. This was fixed with commits [5cd62972be096e2157c791cf7dcf8975e3c20c45](https://github.com/sektioneins/snuffleupagus/commit/5cd62972be096e2157c791cf7dcf8975e3c20c45) and [8653bcf4ba6a885f8508a943fad12fe9f2f1081e](https://github.com/sektioneins/snuffleupagus/commit/8653bcf4ba6a885f8508a943fad12fe9f2f1081e).
+
+The configuration parser sometimes triggers compiler warnings regarding uninitialized variables and it was suggested that this should be investigated further. After thoroughly investigating the issue, the variables in question cannot be uninitialized with our use case.
+
+The test suite triggered out-of-bounds access in the configuration parser. This was fixed with commit [2ffe94c9366f96700ec5f747385ac07307a012a5](https://github.com/sektioneins/snuffleupagus/commit/2ffe94c9366f96700ec5f747385ac07307a012a5).
+
+Other non-findings were used as a basis for some of the planning points in the [Suhosin-NG Ideas Board](https://github.com/sektioneins/suhosin-ng/projects/2).
+
+All in all the entire review experience had been nothing but enlightning in a very professional way.
+
 # 2021-12-14 Testing Limits
 Every system has its limits. The goal of the following exercise was to check for ways to execute code even though Snuffleupagus would have been configured to prevent code execution. This was done systematically by checking for the correct matching of usual suspects, e.g. `eval()`, `system()`, ... If a suitable unit test was missing, it was added to the test suite. After that a look into [features added to PHP recently](https://wiki.php.net/rfc), as well as release notes for [PHP 8.0](https://www.php.net/releases/8.0/en.php) and [PHP 8.1](https://www.php.net/releases/8.1/en.php) lead to some interesting ideas.
 
