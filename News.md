@@ -1,3 +1,63 @@
+# 2022-07-20 SNGCheck: Runtime Configuration Check Tool
+Checking the correctness and consistency of a Snuffleupagus configuration file has been a rather tedious and time consuming process up until now. The [SNG-Tools suite](https://github.com/sektioneins/sng-tools) now comes with a brand new tool called *SNGCheck* to check the Snuffleupagus configuration for common mistakes, which include:
+
+* Feature checks: Find unused or misconfigured Snuffleupagus features.
+* Unit tests for INI protection feature: Assert that certain INI changes only work within the configured range.
+* Unit tests for disabled functions: Assert that certain functions can or cannot be called with the configured parameters.
+* Regex overlap check for disabled functions and cookies: Check that rules do not overlap by matching names against regular expressions.
+
+Since version 0.8 Snuffleupagus secretly ships with the ability to export its configuration. This data is imported and then checked for enabled features and inconsistencies, generating a list of findings sorted by severity. Example output:
+
+```
+php -f sngcheck -- -m ../snuffleupagus/src/modules/snuffleupagus.so -c ./test.rules
+--------------------------------- ------ -
+SNGCheck Tool v0.1 - Analyze Snuffleupagus configuration
+  (C) 2022 SektionEins GmbH
+This tool is part of the Suhosin-NG Tools Suite
+  -> see https://github.com/sektioneins/sng-tools
+--------------------------------- ------ -
+PHP binary: /opt/php/root/8.1.8-64bit/bin/php
+PHP extension dir: /opt/php/root/8.1.8-64bit/lib/php/extensions/no-debug-non-zts-20210902
+SP config file: ./test.rules
+--------------------------------- ------ -
+[WARNING] ini rule "highlight.comment": access violation (read-only)[WARNING] DF unittest failed: #%DF PASS system RET 2
+[NOTICE ] disabled function regex /^sys/ does not match more specific function 'system'
+[NOTICE ] cookie rule with name 'PHPSESSID' take precedence over regex rule /PHP.*/
+[INFO   ] sp.global.cookie_env_var is not set. encryption features might use a weak key.
+[INFO   ] sp.session.encrypt is not set. server-side session data will not be encrypted.
+[INFO   ] sp.harden_random is disabled. Please make sure not to trust unsafe random numbers generated my rand()/mt_rand().
+[INFO   ] sp.readonly_exec is disabled. Writable scripts will be executed.
+[INFO   ] sp.global_strict is disabled. PHP may implicitly cast between types, which may introduce unexpected behaviour.
+[INFO   ] sp.upload_validation is disabled. Please make sure to validate user uploads properly.
+[INFO   ] sp.global.max_execution_depth is not set. Worst case: This may cause a stack overflow and crash the script.
+[INFO   ] sp.global.server_encode is disabled. This feature does URL encoding on URL related PHP variables in order to prevent all kinds of injection vulnerabilities.
+[INFO   ] sp.global.server_strip is disabled. This feature removes dangerous characters from user supplied server variables in order to prevent injection vulnerabilities.
+[INFO   ] sp.auto_cookie_secure is disabled. This feature adds the secure flag to all cookies, thereby preventing unencrypted cookie transfers.
+[INFO   ] sp.xxe_protection is disabled. This feature disables XML entity loading in order to prevent XML entity injections.
+[INFO   ] session ID length protection is not enabled. please set both sp.session.sid_min_length and sp.session.sid_max_length.
+[INFO   ] sp.sloppy_comparison is disabled. Comparing different data types is allowed, which may lead to unexpected program behaviour.
+[INFO   ] sp.ini_protection is disabled. PHP INI settings are not protected against tampering.
+```
+
+You may have noticed a failed unit test in the output. Unit tests are configured using special comments within the configuration file. Example:
+
+```
+sp.ini_protection.enable();
+sp.ini_protection.policy_readonly();
+sp.ini.key("highlight.comment").regexp("^#[0-9a-fA-F]{6}$");
+#%INI FAIL highlight.comment abc
+#%INI PASS highlight.comment #aabbcc
+
+sp.disable_function.function("system").ret("2").drop();
+#%DF PASS system POS 0 PARAM cmd VALUE "echo 123"
+#%DF PASS system RET 2
+#%DF PASS shell_exec PARAM cmd VALUE id IP 0.0.0.1
+```
+
+The first example restricts a specific INI setting via regex, which is checked by trying `abc` and `#aabbcc` as values and expecting the test to fail or pass respectively. Since the general policy for INI settings is set to read-only, the test fails and reveals a possible configuration mistake.
+
+The second example defines a rule to drop any `system()` call returning `2`, when it actually meant to allow calls returning `2`. This is checked by the second unit test ending in `RET 2`, thus revealing the logical configuration mistake.
+
 # 2022-07-17 Snuffleupagus Security Check
 As part of the NLnet programme that funds the Suhosin-NG project, a basic security review was performed by [Radically Open Security](https://www.radicallyopensecurity.com/) last year in September/October 2021. They allocated 2.5 days and had a look at our fork of snuffleupagus as well as the sng-tool 'snggen'. As a result there was a list of findings that will be briefly outlined here, as well as numerous recommendations and ideas on how to strengthen the overall security of the software.
 
