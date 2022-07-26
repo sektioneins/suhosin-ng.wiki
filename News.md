@@ -1,3 +1,59 @@
+# 2022-07-26 About research, brainstorming and implementing ideas
+The original idea of "research and brainstorming" was to work through PHP 7 code and have a look at existing Snuffleupagus code, then come up with a bunch of ideas on how to improve the overall security of both PHP and Snuffleupagus. But, as it turns out, research takes a lot of time and might have been interrupted other projects as well as the infamous Corona situation. In the meantime, PHP 8.0 was released, then PHP 8.1, and Snuffleupagus had to become compatible with both PHP versions at some point.
+So, instead of specifically doing research, then implementing, it was more of a back and forth between brainstorming and coding. Ideas have been collected and tracked on the [Suhosin-NG Ideas/Features Project Page](https://github.com/sektioneins/suhosin-ng/projects/2). The list of ideas can generally be categorized into PHP or web application hardening, internal Snuffleupagus improvements and general code style improvements. Most ideas were selected to be implemented, some were not. I will describe in detail, what has been done so far:
+
+* [Load Snuffleupagus as late as possible](https://github.com/sektioneins/suhosin-ng/projects/2#card-67051025): Snuffleupagus must be ready to intercept function calls. In order to do so, these functions must already be loaded into PHP. As some functions come from other PHP extensions, they must be loaded first. As a side effect, when Snuffleupagus is loaded last, no other module can accidentally override Snuffleupagus features, e.g. by replacing PHP functions during module startup.
+
+* [PHP end-of-life check](https://github.com/sektioneins/suhosin-ng/projects/2#card-66971423): [PHP's end-of-life roadmap](https://www.php.net/supported-versions.php) clearly states when PHP support ends for each version of PHP. These dates have been programmed as a check into the Snuffleupagus startup function, emitting warning messages if an outdated PHP version is detected.
+
+* [Dangerous extensions check](https://github.com/sektioneins/suhosin-ng/projects/2#card-66971448): Some PHP extensions are meant for development only, specifically extensios for debugging, tracing and code introspection. An example of how to detect unwanted extensions was previously done with commit [b499678](https://github.com/sektioneins/snuffleupagus/commit/b4996788445272c9f18e2cba84783b1b13bf6cf0), detecting `runkit7` and `FFI`. The entire check was moved to the default configuration file in order to be used by default and extended with commit [9046cb9](https://github.com/sektioneins/snuffleupagus/commit/9046cb97db8b037e5e636616d68b5bdc47ca0568) to include `xdebug`, `vld`, `ast`, `molten` and `trace` in addition to `runkit7` and `FFI`.
+
+* [CSRF protection via Sec-Fetch headers](https://github.com/sektioneins/suhosin-ng/projects/2#card-84429744): Cross-Site-Request-Forgery is a serious vulnerability, where an attacker sends a request to another website using your authenticated browser session. One way to protect a client from letting a cross-site request use a browser session is to set the session cookie's SameSite flag. Enforcing this flag was already supported by Snuffleupagus.
+  Most modern browsers [support](https://caniuse.com/?search=sec-fetch-site) sending request metadata using [Sec- headers](https://owasp.org/www-project-secure-headers/#div-misc). Headers prefixed by `Sec-` are protected and cannot be changed in the context of a website. Specifically the `Sec-Fetch-Site` header contains the information whether the request was made cross-site or not. As only `POST` requests are supposed to change data, Snuffleupagus can check this header for `POST` requests and return 403 (access denied) if a cross-site request was detected. This feature can be enabled by setting `sp.sec_fetch_check.enable();`
+
+* [Enforce strict sessions](https://github.com/sektioneins/suhosin-ng/projects/2#card-74780561): Most session systems will not accept user-selected session IDs into their system, but they will simply reset the session cookie with a securely generated value. Unfortunately PHP's default behaviour is not to use strict sessions. For example an arbitrary session ID of `123` would be accepted and all session data would be stored under this session ID. This promotes [Session Fixation](https://owasp.org/www-community/attacks/Session_fixation) as well as using insecure session IDs. Snuffleupagus' protection against this attack is to enforce the INI setting `session.use_strict_mode` via default configuration.
+
+* [Prevent unwanted parent scope modifications](https://github.com/sektioneins/suhosin-ng/projects/2#card-74780579): Parent scope modification is a way for a function to set or change a variable in scope, for example:
+  ```php
+  <?php
+  extract(['foo'=>'bar']);
+  echo $foo; // this will print "bar"
+  ```
+  The dangerous thing would be to allow arbitrary user input to create variables, e.g. `extract($_POST)`, thereby effectively reintroducing `magic_quotes` - a relic from the 90's PHP experience. Fortunately the default configuration file for Snuffleupagus already contained a rule preventing `extract()` to override any existing variable, so this is a partial solution. It would be possible to block `extract()` altogether, but that would likely break a lot of software out there.
+  Another dangerous function is `parse_str()`, which effectively does the same as `extract()`, but with a URL-style key/value string, if called with only one argument. Since PHP 8, the second argument - a reference to a result array - is mandatory. A rule to Snuffleupagus default configuration file makes the second argument mandatory for PHP 7 as well:
+  ```
+  @condition PHP_VERSION_ID < 80000;
+  sp.disable_function.function("parse_str").pos("1").param_type("reference").allow();
+  sp.disable_function.function("parse_str").drop().alias("parse_str() must be called with two arguments.");
+  @end_condition;
+  ```
+  Another dangerous function that does parent scope modification is `assert()`, which is disabled by enforcing the INI setting `assert.active` to be off, which was added to the default configuration as well:
+  ```
+  sp.ini.key("assert.active").set("0").ro();
+  ```
+
+* [Extended config parser](https://github.com/sektioneins/suhosin-ng/projects/2#card-66915476): This internal Snuffleupagus feature introduced support for constants and conditions within the configuration file, which is used for implementing other features such as the 'dangerous extension check' (see above). Also, by having a way to check for the PHP version and loaded extension, a single Snuffleupagus configuration file can be used for different setups.
+
+* [PHP 8.1 compatibility](https://github.com/sektioneins/suhosin-ng/projects/2#card-73921324): As time moves on and official PHP 7 support will end in November 2022 (this year), PHP 8.1 support was a must-have feature.
+
+* [Config file permission check](https://github.com/sektioneins/suhosin-ng/projects/2#card-67043825): It would be rather silly to have a PHP script override the Snuffleupagus configuration and disabling all features. This patch emits a warning if the configuration file is writable by the PHP process.
+
+* [Prefer a stack-allocated configuration structure](https://github.com/sektioneins/suhosin-ng/projects/2#card-69369525): Formerly, all Snuffleupagus configuration was held by a heap allocated set of structs, which had to be allocated one by one and freed at some point. Having a stack allocation at this point makes memory management significantly easier, thereby reducing the risk of memory leaks, double free or other memory problems.
+
+* [Prefer C-level implementations instead of calling into PHP](https://github.com/sektioneins/suhosin-ng/projects/2#card-66915236): A call to `hash_hmac()` was made in order to generate HMAC values for safeguarding `unserialize()`. In theory a user implementation of `hash_hmac()` would have been used if `ext/hash` was not loaded in PHP. This potential security risk was mitigated by embedding the well-known crypto library [tweetnacl](https://tweetnacl.cr.yp.to/).
+
+There are a few points that have not been chosen for implementation (yet) for various reasons:
+
+* PHP 8.2 compatibility: PHP 8.2 beta is just out now. Eventually, Snuffleupagus will have support for PHP 8.2, but for now, only preliminary support was added.
+
+* Up-to-date check: It would be nice to have a message popping up somewhere whenever a new version of Snufflupagus comes out. However, an automated process would trigger outgoing traffic where it is not expected. And actually installing a new version of a PHP extension is usually followed by a process of operating system maintainers porting, checking and packaging the new version. A message of some kind with thousands/millions of PHP installations would likely not expedite the update process.
+
+* Retire PHP 7.0/7.1/7.2: These old PHP versions have been outdated for some time now and there should not be a single installation out there still using PHP 7.0 or even PHP5. But as long as maintaining support for these old versions is not too much of a hassle, their security can only benefit from having Snuffleupagus still compatible.
+
+* Enable some features by default: This is a bit of a tricky subject. If all features were to be enabled by default, Snuffleupagus would likely break a lot of software. If no features were enabled by default, there would likely be no protection for installations that just go with the default (sadly too many). So, a partial implementation is the middleground solution for now: old PHP warnings and some extended read-only checks are on by default on C-level and some features are preconfigured using the default configuration file. Also, users may generate a configuration file by QnA using the [SNGgen tool](https://github.com/sektioneins/sng-tools).
+
+That's it for now.
+
 # 2022-07-20 SNGCheck: Runtime Configuration Check Tool
 Checking the correctness and consistency of a Snuffleupagus configuration file has been a rather tedious and time consuming process up until now. The [SNG-Tools suite](https://github.com/sektioneins/sng-tools) now comes with a brand new tool called *SNGCheck* to check the Snuffleupagus configuration for common mistakes, which include:
 
